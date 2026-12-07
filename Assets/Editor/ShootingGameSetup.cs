@@ -16,9 +16,10 @@ public static class ShootingGameSetup
 
         Directory.CreateDirectory("Assets/Scripts");
         Directory.CreateDirectory("Assets/Prefabs");
-        Directory.CreateDirectory("docs");
+        Directory.CreateDirectory("docs/game");
 
         WriteScripts();
+        File.WriteAllText("docs/index.html", "<!DOCTYPE html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, user-scalable=no\">\n  <title>Shooting Prototype</title>\n  <style>\n    html, body { margin: 0; padding: 0; width: 100%; height: 100%; background: #141824; overflow: hidden; }\n    #unity-canvas { width: 100%; height: 100%; display: block; touch-action: none; }\n  </style>\n</head>\n<body>\n  <canvas id=\"unity-canvas\" tabindex=\"-1\"></canvas>\n  <script src=\"game/Build/game.loader.js\"></script>\n  <script>\n    createUnityInstance(document.querySelector(\"#unity-canvas\"), {\n      dataUrl: \"game/Build/game.data\",\n      frameworkUrl: \"game/Build/game.framework.js\",\n      codeUrl: \"game/Build/game.wasm\",\n      matchWebGLToCanvasSize: true\n    });\n  </script>\n</body>\n</html>");
         AssetDatabase.Refresh();
 
         Type playerCtrlType = FindType("PlayerController");
@@ -83,7 +84,7 @@ public static class ShootingGameSetup
         BuildPlayerOptions options = new BuildPlayerOptions
         {
             scenes = new[] { scenePath },
-            locationPathName = "docs",
+            locationPathName = "docs/game",
             target = BuildTarget.WebGL,
             options = BuildOptions.None
         };
@@ -91,7 +92,7 @@ public static class ShootingGameSetup
         BuildReport report = BuildPipeline.BuildPlayer(options);
         if (report.summary.result == BuildResult.Succeeded)
         {
-            Debug.Log("Shooting Prototype build succeeded at ./docs");
+            Debug.Log("Shooting Prototype build succeeded at ./docs/game");
         }
         else
         {
