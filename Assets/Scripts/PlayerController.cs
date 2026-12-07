@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class PlayerController : MonoBehaviour
 {
@@ -30,29 +31,51 @@ public class PlayerController : MonoBehaviour
     void HandleMove()
     {
         float deltaX = 0f;
+        bool pointerPressed = false;
+        bool pointerHeld = false;
+        float pointerX = 0f;
 
-        if (Input.GetMouseButtonDown(0))
+        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
+        {
+            pointerHeld = true;
+            pointerX = Touchscreen.current.primaryTouch.position.ReadValue().x;
+            pointerPressed = Touchscreen.current.primaryTouch.press.wasPressedThisFrame;
+        }
+        else if (Mouse.current != null)
+        {
+            pointerHeld = Mouse.current.leftButton.isPressed;
+            pointerX = Mouse.current.position.ReadValue().x;
+            pointerPressed = Mouse.current.leftButton.wasPressedThisFrame;
+        }
+
+        if (pointerPressed)
         {
             isDragging = true;
-            prevPointerX = Input.mousePosition.x;
+            prevPointerX = pointerX;
         }
-        else if (Input.GetMouseButtonUp(0))
+        else if (!pointerHeld)
         {
             isDragging = false;
         }
 
-        if (isDragging && Input.GetMouseButton(0))
+        if (isDragging && pointerHeld)
         {
-            float currX = Input.mousePosition.x;
-            float diffScreenX = currX - prevPointerX;
-            prevPointerX = currX;
+            float diffScreenX = pointerX - prevPointerX;
+            prevPointerX = pointerX;
 
-            float worldWidth = mainCam.orthographicSize * 2f * mainCam.aspect;
-            deltaX = (diffScreenX / Screen.width) * worldWidth;
+            if (mainCam != null && Screen.width > 0)
+            {
+                float worldWidth = mainCam.orthographicSize * 2f * mainCam.aspect;
+                deltaX = (diffScreenX / Screen.width) * worldWidth;
+            }
         }
-        else
+        else if (Keyboard.current != null)
         {
-            float keyInput = Input.GetAxisRaw("Horizontal");
+            float keyInput = 0f;
+            if (Keyboard.current.leftArrowKey.isPressed || Keyboard.current.aKey.isPressed)
+                keyInput -= 1f;
+            if (Keyboard.current.rightArrowKey.isPressed || Keyboard.current.dKey.isPressed)
+                keyInput += 1f;
             deltaX = keyInput * moveSpeed * Time.deltaTime;
         }
 
