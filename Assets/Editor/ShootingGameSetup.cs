@@ -16,6 +16,7 @@ public static class ShootingGameSetup
 
         Directory.CreateDirectory("Assets/Scripts");
         Directory.CreateDirectory("Assets/Prefabs");
+        Directory.CreateDirectory("docs");
 
         WriteScripts();
         AssetDatabase.Refresh();
@@ -27,7 +28,7 @@ public static class ShootingGameSetup
 
         if (playerCtrlType == null || bulletType == null || enemyType == null || gmType == null)
         {
-            Debug.LogWarning("Scripts were just written. Waiting for compilation; run Tools -> Build Shooting Prototype once more.");
+            Debug.LogWarning("Scripts were just written. Waiting for compilation; click Tools -> Build Shooting Prototype once more.");
             return;
         }
 
@@ -76,6 +77,8 @@ public static class ShootingGameSetup
         string scenePath = "Assets/SampleScene.unity";
         EditorSceneManager.SaveScene(scene, scenePath);
         EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(scenePath, true) };
+
+        PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Disabled;
 
         BuildPlayerOptions options = new BuildPlayerOptions
         {
@@ -173,233 +176,9 @@ public static class ShootingGameSetup
 
     static void WriteScripts()
     {
-        File.WriteAllText("Assets/Scripts/PlayerController.cs", @"using UnityEngine;
-using UnityEngine.InputSystem;
-
-public class PlayerController : MonoBehaviour
-{
-    public float moveSpeed = 10f;
-    public float xLimit = 2.4f;
-    public GameObject bulletPrefab;
-    public Transform firePoint;
-    public float fireInterval = 0.25f;
-
-    private float fireTimer;
-    private bool isDragging;
-    private float prevPointerX;
-    private Camera mainCam;
-
-    void Start()
-    {
-        mainCam = Camera.main;
-    }
-
-    void Update()
-    {
-        if (GameManager.Instance != null && GameManager.Instance.IsGameOver)
-            return;
-
-        HandleMove();
-        HandleAutoFire();
-    }
-
-    void HandleMove()
-    {
-        float deltaX = 0f;
-        bool pointerPressed = false;
-        bool pointerHeld = false;
-        float pointerX = 0f;
-
-        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)
-        {
-            pointerHeld = true;
-            pointerX = Touchscreen.current.primaryTouch.position.ReadValue().x;
-            pointerPressed = Touchscreen.current.primaryTouch.press.wasPressedThisFrame;
-        }
-        else if (Mouse.current != null)
-        {
-            pointerHeld = Mouse.current.leftButton.isPressed;
-            pointerX = Mouse.current.position.ReadValue().x;
-            pointerPressed = Mouse.current.leftButton.wasPressedThisFrame;
-        }
-
-        if (pointerPressed)
-        {
-            isDragging = true;
-            prevPointerX = pointerX;
-        }
-        else if (!pointerHeld)
-        {
-            isDragging = false;
-        }
-
-        if (isDragging && pointerHeld)
-        {
-            float diffScreenX = pointerX - prevPointerX;
-            prevPointerX = pointerX;
-
-            if (mainCam != null && Screen.width > 0)
-            {
-                float worldWidth = mainCam.orthographicSize * 2f * mainCam.aspect;
-                deltaX = (diffScreenX / Screen.width) * worldWidth;
-            }
-        }
-        else if (Keyboard.current != null)
-        {
-            float keyInput = 0f;
-            if (Keyboard.current.leftArrowKey.isPressed || Keyboard.current.aKey.isPressed)
-                keyInput -= 1f;
-            if (Keyboard.current.rightArrowKey.isPressed || Keyboard.current.dKey.isPressed)
-                keyInput += 1f;
-            deltaX = keyInput * moveSpeed * Time.deltaTime;
-        }
-
-        Vector3 pos = transform.position;
-        pos.x = Mathf.Clamp(pos.x + deltaX, -xLimit, xLimit);
-        transform.position = pos;
-    }
-
-    void HandleAutoFire()
-    {
-        fireTimer += Time.deltaTime;
-        if (fireTimer >= fireInterval && bulletPrefab != null && firePoint != null)
-        {
-            fireTimer = 0f;
-            Instantiate(bulletPrefab, firePoint.position, Quaternion.identity);
-        }
-    }
-}");
-
-        File.WriteAllText("Assets/Scripts/Bullet.cs", @"using UnityEngine;
-
-public class Bullet : MonoBehaviour
-{
-    public float speed = 15f;
-    public float topDestroyY = 6f;
-
-    void Update()
-    {
-        transform.Translate(Vector3.up * speed * Time.deltaTime);
-
-        if (transform.position.y > topDestroyY)
-        {
-            Destroy(gameObject);
-        }
-    }
-
-    void OnTriggerEnter2D(Collider2D other)
-    {
-        if (other.CompareTag(""Enemy""))
-        {
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.AddScore(10);
-            }
-            Destroy(other.gameObject);
-            Destroy(gameObject);
-        }
-    }
-}");
-
-        File.WriteAllText("Assets/Scripts/Enemy.cs", @"using UnityEngine;
-
-public class Enemy : MonoBehaviour
-{
-    public float speed = 4f;
-    public float bottomDestroyY = -6f;
-
-    void Update()
-    {
-        if (GameManager.Instance != null && GameManager.Instance.IsGameOver)
-            return;
-
-        transform.Translate(Vector3.down * speed * Time.deltaTime);
-
-        if (transform.position.y < bottomDestroyY)
-        {
-            Destroy(gameObject);
-        }
-    }
-
-    void OnTriggerEnter2D(Collider2D other)
-    {
-        if (other.CompareTag(""Player""))
-        {
-            if (GameManager.Instance != null)
-            {
-                GameManager.Instance.GameOver();
-            }
-            Destroy(gameObject);
-        }
-    }
-}");
-
-        File.WriteAllText("Assets/Scripts/GameManager.cs", @"using UnityEngine;
-using UnityEngine.SceneManagement;
-
-public class GameManager : MonoBehaviour
-{
-    public static GameManager Instance;
-
-    public GameObject enemyPrefab;
-    public float spawnInterval = 1.0f;
-    public float spawnXRange = 2.2f;
-    public float spawnY = 5.5f;
-
-    public int Score { get; private set; }
-    public bool IsGameOver { get; private set; }
-
-    private float spawnTimer;
-
-    void Awake()
-    {
-        if (Instance == null)
-        {
-            Instance = this;
-        }
-        else
-        {
-            Destroy(gameObject);
-        }
-    }
-
-    void Update()
-    {
-        if (IsGameOver)
-            return;
-
-        spawnTimer += Time.deltaTime;
-        if (spawnTimer >= spawnInterval && enemyPrefab != null)
-        {
-            spawnTimer = 0f;
-            float randomX = Random.Range(-spawnXRange, spawnXRange);
-            Vector3 spawnPos = new Vector3(randomX, spawnY, 0f);
-            Instantiate(enemyPrefab, spawnPos, Quaternion.identity);
-        }
-    }
-
-    public void AddScore(int amount)
-    {
-        Score += amount;
-    }
-
-    public void GameOver()
-    {
-        IsGameOver = true;
-    }
-
-    void OnGUI()
-    {
-        GUI.Label(new Rect(20, 20, 250, 40), ""Score: "" + Score);
-
-        if (IsGameOver)
-        {
-            if (GUI.Button(new Rect(Screen.width / 2f - 80, Screen.height / 2f - 25, 160, 50), ""Restart""))
-            {
-                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
-            }
-        }
-    }
-}");
+        File.WriteAllText("Assets/Scripts/PlayerController.cs", "using UnityEngine;\nusing UnityEngine.InputSystem;\n\npublic class PlayerController : MonoBehaviour\n{\n    public float moveSpeed = 10f;\n    public float xLimit = 2.4f;\n    public GameObject bulletPrefab;\n    public Transform firePoint;\n    public float fireInterval = 0.25f;\n\n    private float fireTimer;\n    private bool isDragging;\n    private float prevPointerX;\n    private Camera mainCam;\n\n    void Start()\n    {\n        mainCam = Camera.main;\n    }\n\n    void Update()\n    {\n        if (GameManager.Instance != null && GameManager.Instance.IsGameOver)\n            return;\n\n        HandleMove();\n        HandleAutoFire();\n    }\n\n    void HandleMove()\n    {\n        float deltaX = 0f;\n        bool pointerPressed = false;\n        bool pointerHeld = false;\n        float pointerX = 0f;\n\n        if (Touchscreen.current != null && Touchscreen.current.primaryTouch.press.isPressed)\n        {\n            pointerHeld = true;\n            pointerX = Touchscreen.current.primaryTouch.position.ReadValue().x;\n            pointerPressed = Touchscreen.current.primaryTouch.press.wasPressedThisFrame;\n        }\n        else if (Mouse.current != null)\n        {\n            pointerHeld = Mouse.current.leftButton.isPressed;\n            pointerX = Mouse.current.position.ReadValue().x;\n            pointerPressed = Mouse.current.leftButton.wasPressedThisFrame;\n        }\n\n        if (pointerPressed)\n        {\n            isDragging = true;\n            prevPointerX = pointerX;\n        }\n        else if (!pointerHeld)\n        {\n            isDragging = false;\n        }\n\n        if (isDragging && pointerHeld)\n        {\n            float diffScreenX = pointerX - prevPointerX;\n            prevPointerX = pointerX;\n\n            if (mainCam != null && Screen.width > 0)\n            {\n                float worldWidth = mainCam.orthographicSize * 2f * mainCam.aspect;\n                deltaX = (diffScreenX / Screen.width) * worldWidth;\n            }\n        }\n        else if (Keyboard.current != null)\n        {\n            float keyInput = 0f;\n            if (Keyboard.current.leftArrowKey.isPressed || Keyboard.current.aKey.isPressed)\n                keyInput -= 1f;\n            if (Keyboard.current.rightArrowKey.isPressed || Keyboard.current.dKey.isPressed)\n                keyInput += 1f;\n            deltaX = keyInput * moveSpeed * Time.deltaTime;\n        }\n\n        Vector3 pos = transform.position;\n        pos.x = Mathf.Clamp(pos.x + deltaX, -xLimit, xLimit);\n        transform.position = pos;\n    }\n\n    void HandleAutoFire()\n    {\n        fireTimer += Time.deltaTime;\n        if (fireTimer >= fireInterval && bulletPrefab != null && firePoint != null)\n        {\n            fireTimer = 0f;\n            Instantiate(bulletPrefab, firePoint.position, Quaternion.identity);\n        }\n    }\n}");
+        File.WriteAllText("Assets/Scripts/Bullet.cs", "using UnityEngine;\n\npublic class Bullet : MonoBehaviour\n{\n    public float speed = 15f;\n    public float topDestroyY = 6f;\n\n    void Update()\n    {\n        transform.Translate(Vector3.up * speed * Time.deltaTime);\n\n        if (transform.position.y > topDestroyY)\n        {\n            Destroy(gameObject);\n        }\n    }\n\n    void OnTriggerEnter2D(Collider2D other)\n    {\n        if (other.CompareTag(\"Enemy\"))\n        {\n            if (GameManager.Instance != null)\n            {\n                GameManager.Instance.AddScore(10);\n            }\n            Destroy(other.gameObject);\n            Destroy(gameObject);\n        }\n    }\n}");
+        File.WriteAllText("Assets/Scripts/Enemy.cs", "using UnityEngine;\n\npublic class Enemy : MonoBehaviour\n{\n    public float speed = 4f;\n    public float bottomDestroyY = -6f;\n\n    void Update()\n    {\n        if (GameManager.Instance != null && GameManager.Instance.IsGameOver)\n            return;\n\n        transform.Translate(Vector3.down * speed * Time.deltaTime);\n\n        if (transform.position.y < bottomDestroyY)\n        {\n            Destroy(gameObject);\n        }\n    }\n\n    void OnTriggerEnter2D(Collider2D other)\n    {\n        if (other.CompareTag(\"Player\"))\n        {\n            if (GameManager.Instance != null)\n            {\n                GameManager.Instance.GameOver();\n            }\n            Destroy(gameObject);\n        }\n    }\n}");
+        File.WriteAllText("Assets/Scripts/GameManager.cs", "using UnityEngine;\nusing UnityEngine.SceneManagement;\n\npublic class GameManager : MonoBehaviour\n{\n    public static GameManager Instance;\n\n    public GameObject enemyPrefab;\n    public float spawnInterval = 1.0f;\n    public float spawnXRange = 2.2f;\n    public float spawnY = 5.5f;\n\n    public int Score { get; private set; }\n    public bool IsGameOver { get; private set; }\n\n    private float spawnTimer;\n\n    void Awake()\n    {\n        if (Instance == null)\n        {\n            Instance = this;\n        }\n        else\n        {\n            Destroy(gameObject);\n        }\n    }\n\n    void Update()\n    {\n        if (IsGameOver)\n            return;\n\n        spawnTimer += Time.deltaTime;\n        if (spawnTimer >= spawnInterval && enemyPrefab != null)\n        {\n            spawnTimer = 0f;\n            float randomX = Random.Range(-spawnXRange, spawnXRange);\n            Vector3 spawnPos = new Vector3(randomX, spawnY, 0f);\n            Instantiate(enemyPrefab, spawnPos, Quaternion.identity);\n        }\n    }\n\n    public void AddScore(int amount)\n    {\n        Score += amount;\n    }\n\n    public void GameOver()\n    {\n        IsGameOver = true;\n    }\n\n    void OnGUI()\n    {\n        GUI.Label(new Rect(20, 20, 250, 40), \"Score: \" + Score);\n\n        if (IsGameOver)\n        {\n            if (GUI.Button(new Rect(Screen.width / 2f - 80, Screen.height / 2f - 25, 160, 50), \"Restart\"))\n            {\n                SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);\n            }\n        }\n    }\n}");
     }
 }
