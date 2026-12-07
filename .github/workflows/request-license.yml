@@ -7,9 +7,15 @@ jobs:
   request-license:
     runs-on: ubuntu-latest
     steps:
-      - uses: game-ci/unity-request-activation-file@v2
+      - uses: actions/checkout@v4
+        with:
+          lfs: true
+
+      - uses: game-ci/unity-builder@v4
         with:
           unityVersion: 6000.6.11f1
+          targetPlatform: WebGL
+          customParameters: -executeMethod WebGLBuilder.Build
 
       - uses: actions/upload-artifact@v4
         with:
